@@ -20,13 +20,14 @@ func TestPublicModuleBuildBoundary(t *testing.T) {
 	for _, path := range []string{".github/workflows/ci.yml", ".github/workflows/release.yml"} {
 		t.Run(path, func(t *testing.T) {
 			body := read(path)
-			for _, forbidden := range []string{"RELEASES_TOKEN", "insteadOf", "GONOSUMCHECK", "github.com/GoCodeAlone/*", "persist-credentials: true"} {
+			for _, forbidden := range []string{"RELEASES_TOKEN", "insteadOf", "GONOSUMCHECK", "github.com/GoCodeAlone/*", "persist-credentials: true", "go-version-file:"} {
 				if strings.Contains(body, forbidden) {
 					t.Errorf("public Go workflow contains forbidden credential transport %q", forbidden)
 				}
 			}
 			for _, required := range []string{
 				"GOENV: 'off'", "GOWORK: 'off'", "GOAUTH: 'off'",
+				"GOTOOLCHAIN: local", "go-version: '1.27.5'",
 				"GOPROXY: https://proxy.golang.org", "GOSUMDB: sum.golang.org",
 				"GOPRIVATE: ''", "GONOPROXY: none", "GONOSUMDB: none",
 				"GOVCS: '*:off'", "GOFLAGS: -mod=readonly",
