@@ -5,6 +5,19 @@ on:
       - 'v*'
 permissions:
   contents: write
+# Public module resolution is checksum-verified and never falls back to VCS.
+env:
+  GOENV: 'off'
+  GOWORK: 'off'
+  GOAUTH: 'off'
+  GOPROXY: https://proxy.golang.org
+  GOSUMDB: sum.golang.org
+  GOPRIVATE: ''
+  GONOPROXY: none
+  GONOSUMDB: none
+  GOVCS: '*:off'
+  GOFLAGS: -mod=readonly
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -12,18 +25,17 @@ jobs:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
         with:
           go-version-file: go.mod
-      - name: Configure Git for private GoCodeAlone repos
-        env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          cache: false
+      - name: Verify public module graph
         run: |
-          if [ -z "$RELEASES_TOKEN" ]; then
-            echo "::error::RELEASES_TOKEN secret is not set. The goreleaser step needs it to resolve private GoCodeAlone module deps." >&2
-            exit 1
-          fi
-          git config --global url."https://x-access-token:${RELEASES_TOKEN}@github.com/GoCodeAlone/".insteadOf "https://github.com/GoCodeAlone/"
+          go mod download
+          go list -m -mod=readonly all
+          go mod verify
+          git diff --exit-code -- go.mod go.sum
       - name: Setup wfctl
         uses: GoCodeAlone/setup-wfctl@526e23ee7d3cae9ba8ba09d87090879e04c7aab2 # v1
       - name: Validate plugin contract for publish (pre-build)
@@ -52,12 +64,7 @@ jobs:
       - name: Verify shipped plugin.json carries tag (post-build)
         run: |
           wfctl plugin validate-contract --for-publish --tag "${{ github.ref_name }}" --release-dir .release .
-      - name: Unset credentialed git config
-        if: always()
-        env:
-          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
-        run: |
-          git config --global --unset-all "url.https://x-access-token:${RELEASES_TOKEN}@github.com/GoCodeAlone/.insteadOf" || true
+      - run: git diff --exit-code -- go.mod go.sum
       - name: Publish release (was draft during asset upload)
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
